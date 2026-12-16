@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prueba GPS · JARVIS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0B2545">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prueba GPS">
+<style>
+  html, body { margin: 0; height: 100%; background: #0B2545; overflow: hidden; }
+  #jv { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #0B2545; }
+  #modo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 4px 8px; font: 11px Arial, sans-serif;
+          color: #fff; background: rgba(0,0,0,.55); text-align: center; pointer-events: none; }
+</style>
+</head>
+<body>
+<iframe id="jv" title="Prueba GPS JARVIS"></iframe>
+<div id="modo"></div>
+<script>
+  // PRUEBA TEMPORAL (16/12/2026). No es JARVIS ni lo toca. Se borra al terminar la prueba de ubicación.
+  // Misma forma que la página real: marco con el mismo permiso (micrófono, audio, portapapeles, cámara).
+  // Con ?geo=1 el marco además declara «geolocation», para comparar los dos casos.
+  var PRUEBA = "https://script.google.com/macros/s/AKfycbz-sexsAHbSyI4hHUtVlMtXKROvbcR6MkoonkR0JzHTj8y2uQY0HN1Nq3wATXGvv4U/exec";
+  var geo = /[?&]geo=1/.test(location.search);
+  var f = document.getElementById("jv");
+  f.setAttribute("allow", "microphone; autoplay; clipboard-write; camera" + (geo ? "; geolocation" : ""));
+  document.getElementById("modo").textContent = geo
+    ? "Variante B: el marco declara «geolocation»"
+    : "Variante A: marco igual al de JARVIS (sin «geolocation»)";
+  f.src = PRUEBA;
+
+  // Puente de ubicación (igual que el del micrófono): la página de arriba pide la ubicación y se la devuelve al marco.
+  window.addEventListener("message", function (e) {
+    var d = e.data; if (!d || d.jarvisUbic !== "pedir") return;
+    var quien = e.source;
+    function avisar(m) { try { quien.postMessage(m, "*"); } catch (_) {} }
+    if (!navigator.geolocation) { avisar({ jarvisUbic: "error", motivo: "este navegador no tiene geolocalización" }); return; }
+    avisar({ jarvisUbic: "pidiendo" });
+    navigator.geolocation.getCurrentPosition(
+      function (p) { avisar({ jarvisUbic: "ok", lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy }); },
+      function (err) { avisar({ jarvisUbic: "error", motivo: "código " + err.code + ": " + (err.message || "") }); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
+</script>
+</body>
+</html>
