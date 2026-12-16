@@ -29,7 +29,7 @@
   <div>Abriendo JARVIS…</div>
   <div id="ayuda">¿No abre? <a id="sola" href="#" target="_blank" rel="noopener">Ábralo aquí</a></div>
 </div>
-<iframe id="jv" title="JARVIS FLAMTEC" allow="microphone; autoplay; clipboard-write; camera"></iframe>
+<iframe id="jv" title="JARVIS FLAMTEC" allow="microphone; autoplay; clipboard-write; camera; geolocation"></iframe>
 <script>
   // Dirección publicada de la entrada única de JARVIS (Apps Script). Si cambia, se cambia solo aquí.
   var JARVIS = "https://script.google.com/macros/s/AKfycbxjMhR9zbZMFq6euNKBs2-J9pXYNHMiy1P48zYavlMCvGSN0JaqHr2tTEzTepIY7qLa/exec";
@@ -61,6 +61,21 @@
       try { r.start(); } catch (err) { avisar({ jarvisVoz: "error", motivo: "no-arranca" }); }
     });
   })();
+
+  // 16/12/2026 (autorizó Julio): puente de ubicación para el área «Jornada». Igual que el del micrófono: Google no deja pedir
+  // la ubicación dentro de su recuadro, así que el área le pide a esta página y ella le devuelve el punto. No guarda nada.
+  window.addEventListener("message", function (e) {
+    var d = e.data; if (!d || d.jarvisUbic !== "pedir") return;
+    var quien = e.source;
+    function avisar(m) { try { quien.postMessage(m, "*"); } catch (_) {} }
+    if (!navigator.geolocation) { avisar({ jarvisUbic: "error", motivo: "este navegador no tiene geolocalización" }); return; }
+    avisar({ jarvisUbic: "pidiendo" });
+    navigator.geolocation.getCurrentPosition(
+      function (p) { avisar({ jarvisUbic: "ok", lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy }); },
+      function (err) { avisar({ jarvisUbic: "error", motivo: "código " + err.code + ": " + (err.message || "") }); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
 </script>
 </body>
 </html>
