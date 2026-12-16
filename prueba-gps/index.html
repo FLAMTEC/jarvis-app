@@ -26,7 +26,7 @@
   // PRUEBA TEMPORAL (16/12/2026). No es JARVIS ni lo toca. Se borra al terminar la prueba de ubicación.
   // Misma forma que la página real: marco con el mismo permiso (micrófono, audio, portapapeles, cámara).
   // Con ?geo=1 el marco además declara «geolocation», para comparar los dos casos.
-  var PRUEBA = "https://script.google.com/macros/s/AKfycbz-sexsAHbSyI4hHUtVlMtXKROvbcR6MkoonkR0JzHTj8y2uQY0HN1Nq3wATXGvv4U/exec";
+  var PRUEBA = "https://script.google.com/macros/s/AKfycbwjNgOMK-68UlSrqOkmC_P9iAPXOcOu9foXxrek4VQ8-65U-UHSyQUodwoZjaaO7L6D/exec";
   var geo = /[?&]geo=1/.test(location.search);
   var f = document.getElementById("jv");
   f.setAttribute("allow", "microphone; autoplay; clipboard-write; camera" + (geo ? "; geolocation" : ""));
