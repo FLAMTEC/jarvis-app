@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JARVIS Jornada (prueba)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1024">
+<style>
+html,body{margin:0;height:100%;background:#0b1024;color:#e8ecff;font-family:system-ui,sans-serif}
+#bar{display:none;padding:8px 12px;font-size:14px;text-align:center;background:#3a2a05;color:#f5b83d;border-bottom:1px solid #f5b83d}
+#bar.on{display:block}#bar.ok{background:#0b2f22;color:#3fcf8e;border-color:#3fcf8e}
+#f{border:0;width:100%;height:calc(100% - 0px);display:block}
+#wrap{display:flex;flex-direction:column;height:100%}#wrap iframe{flex:1;min-height:0}
+#aviso{padding:24px;text-align:center}
+</style></head><body>
+<div id="wrap"><div id="bar"></div><iframe id="f" title="Mi jornada" allow="geolocation"></iframe></div>
+<script>
+var EXEC="https://script.google.com/macros/s/AKfycbwjNgOMK-68UlSrqOkmC_P9iAPXOcOu9foXxrek4VQ8-65U-UHSyQUodwoZjaaO7L6D/exec";
+var LS=window.localStorage;
+function lsget(k,d){try{var v=LS.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function lsset(k,v){try{LS.setItem(k,JSON.stringify(v))}catch(e){}}
+function cola(){return lsget("jcola",[])}
+function api(fn,args){
+  return fetch(EXEC,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn:fn,args:args})})
+   .then(function(r){return r.json()}).then(function(j){if(j.error)throw new Error(j.error);return j.r});
+}
+function esRed(e){return e&&(e.name==="TypeError"||/Failed to fetch|NetworkError|Load failed/i.test(e.message||""))}
+function p2(n){return(n<10?"0":"")+n}
+function fT(ms){var d=new Date(ms);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds())}
+function derivado(u){
+  var base=lsget("je:"+u,{entradaAbierta:null,viajeAbierto:null,hoy:[]});
+  var r={entradaAbierta:base.entradaAbierta,viajeAbierto:base.viajeAbierto,hoy:(base.hoy||[]).slice()};
+  cola().filter(function(x){return x.u===u}).forEach(function(x){
+    r.entradaAbierta=x.tipo==="ENTRADA"?fT(x.ts):null;
+    r.hoy.push({h:fT(x.ts).substr(11,5),tipo:x.tipo+" (sin enviar)",estado:"OK"});
+  });
+  return r;
+}
+function barra(){
+  var n=cola().length,b=document.getElementById("bar"),off=navigator.onLine===false;
+  if(off||n){b.className="on";b.textContent=(off?"Sin internet. ":"")+(n?n+" marca(s) guardada(s) en este celular, se envían solas.":"Puede marcar normal.")}
+  else b.className="";
+}
+var enviando=false;
+function enviar(){
+  if(enviando||!cola().length)return;enviando=true;
+  (function sig(){
+    var c=cola();if(!c.length){enviando=false;barra();refrescar();return}
+    var x=c[0];
+    api("J_marcarOffline",[x.u,x.tipo,x.ub,x.centro,x.motivo,x.disp,x.ts,x.id]).then(function(){
+      lsset("jcola",cola().filter(function(y){return y.id!==x.id}));barra();sig();
+    },function(e){enviando=false;barra()});
+  })();
+}
+function refrescar(){try{document.getElementById("f").contentWindow.postMessage({jarvisRefrescar:1},"*")}catch(e){}}
+window.__call=function(fn,a){
+  if(fn==="J_init"){
+    return api(fn,a).then(function(r){lsset("ji",r);return r},function(e){var c=lsget("ji",null);if(c)return c;throw e});
+  }
+  if(fn==="J_estado"){
+    var u=a[0];
+    return api(fn,a).then(function(r){
+      if(cola().some(function(x){return x.u===u}))return derivado(u);
+      lsset("je:"+u,r);return r;
+    },function(e){if(esRed(e)||navigator.onLine===false)return derivado(u);throw e});
+  }
+  if(fn==="J_marcar"){
+    var u2=a[0],tipo=a[1],ub=a[2],centro=a[3],motivo=a[4],disp=a[5];
+    var st=derivado(u2);
+    var local=function(){
+      if(tipo==="ENTRADA"&&st.entradaAbierta)return{ok:true,info:true,msg:"Su entrada ya estaba registrada. No se duplicó nada."};
+      if(tipo==="SALIDA"&&!st.entradaAbierta)return{ok:true,info:true,msg:"Su jornada ya estaba cerrada. No se duplicó nada."};
+      if(tipo==="ENTRADA"&&(!centro||!motivo))return{ok:false,msg:"Elija centro de costos y motivo."};
+      if(tipo==="SALIDA"){var ult=lsget("je:"+u2,{});}
+      var item={id:"C"+Date.now()+"-"+Math.floor(Math.random()*9000+1000),u:u2,tipo:tipo,ub:ub,centro:centro||(lsget("jult:"+u2,{}).centro||""),motivo:motivo||(lsget("jult:"+u2,{}).motivo||""),disp:disp,ts:Date.now()};
+      if(tipo==="ENTRADA")lsset("jult:"+u2,{centro:centro,motivo:motivo});
+      var c=cola();c.push(item);lsset("jcola",c);barra();
+      return{ok:true,info:true,msg:"Sin internet: la marca de "+(tipo==="ENTRADA"?"entrada":"salida")+" quedó guardada a las "+fT(item.ts).substr(11,5)+" y se enviará sola cuando haya conexión."};
+    };
+    if(cola().length)return Promise.resolve(local());
+    if(navigator.onLine===false)return Promise.resolve(local());
+    return api(fn,a).then(function(r){
+      if(r&&r.ok&&!r.info&&tipo==="ENTRADA")lsset("jult:"+u2,{centro:centro,motivo:motivo});
+      return r;
+    },function(e){if(esRed(e))return local();throw e});
+  }
+  return api(fn,a).catch(function(e){if(esRed(e))throw new Error("Sin internet. Intente de nuevo cuando haya conexión.");throw e});
+};
+// puente de ubicación: la página pide, este nivel responde (el GPS funciona sin internet)
+window.addEventListener("message",function(e){
+  var d=e.data;if(!d||d.jarvisUbic!=="pedir")return;
+  if(!navigator.geolocation){e.source.postMessage({jarvisUbic:"error",motivo:"sin geolocalización"},"*");return}
+  navigator.geolocation.getCurrentPosition(function(p){e.source.postMessage({jarvisUbic:"ok",lat:p.coords.latitude,lon:p.coords.longitude,prec:Math.round(p.coords.accuracy)},"*")},
+   function(er){e.source.postMessage({jarvisUbic:"error",motivo:er.message},"*")},{enableHighAccuracy:true,timeout:20000,maximumAge:60000});
+});
+var SHIM='<script>google={script:{run:(function(){function mk(ok,ko){return new Proxy({},{get:function(_,fn){if(fn==="withSuccessHandler")return function(h){return mk(h,ko)};if(fn==="withFailureHandler")return function(h){return mk(ok,h)};return function(){var a=[].slice.call(arguments);parent.__call(fn,a).then(function(r){ok&&ok(r)},function(e){ko&&ko(e)})}}})}return mk(null,null)})()}};window.addEventListener("message",function(e){if(e.data&&e.data.jarvisRefrescar&&window.est)est()});<\/script>';
+function pintar(html){document.getElementById("f").srcdoc=html.replace("<head>","<head>"+SHIM)}
+function cargar(){
+  fetch(EXEC+"?p=shell").then(function(r){return r.text()}).then(function(h){
+    if(h.indexOf("<html")<0)throw new Error("respuesta rara");
+    try{LS.setItem("jshell",h)}catch(e){}pintar(h);
+  }).catch(function(){
+    var h=LS.getItem("jshell");
+    if(h)pintar(h);else document.getElementById("f").srcdoc="<p style='font-family:sans-serif;padding:24px;color:#fff;background:#0b1024'>Abra esta página una vez con internet para poder usarla después sin conexión.</p>";
+  });
+}
+window.addEventListener("online",function(){barra();enviar();refrescar()});
+window.addEventListener("offline",barra);
+setInterval(function(){enviar()},20000);
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+barra();cargar();enviar();
+</script></body></html>
